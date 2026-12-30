@@ -1,5 +1,6 @@
 import { openDB, type DBSchema } from 'idb'
 import type { Chart } from './detectCharts'
+import type { Counter, Repeat } from './progress'
 
 export interface Project {
   id: string
@@ -14,6 +15,11 @@ export interface Project {
   done: Record<string, boolean>
   /** Пікселів на пункт PDF; null — підібрати автоматично. */
   zoom: number | null
+  // Поля нижче з'явилися пізніше, тож у старих проєктах їх може не бути.
+  repeats?: Record<string, Repeat>
+  /** Нотатки: схема → ряд → текст. */
+  notes?: Record<string, Record<number, string>>
+  counters?: Counter[]
 }
 
 interface Schema extends DBSchema {

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { addProject, deleteProject, listProjects, saveProject, type Project } from '../lib/db'
 import { findCharts } from '../lib/extract'
 import { openPdf, OPS } from '../lib/pdf'
+import { currentRow, lastRow, repeatOf } from '../lib/progress'
+import { Appearance } from './Appearance'
+import { BackupPanel, lastBackupText } from './BackupPanel'
+import { Panel } from './Panel'
 
 const plural = (n: number, one: string, few: string, many: string) => {
   const d = n % 10
@@ -12,13 +16,16 @@ const plural = (n: number, one: string, few: string, many: string) => {
 function progressText(p: Project): string {
   const chart = p.charts.find((c) => c.id === p.chartId)
   if (!chart) return p.charts.length ? plural(p.charts.length, 'схема', 'схеми', 'схем') : 'Обведіть схему рамкою, щоб почати'
-  return `${chart.title} · ряд ${p.rows[chart.id] ?? chart.rows[0].n} з ${chart.rows[chart.rows.length - 1].n}`
+  const { current, total } = repeatOf(p, chart)
+  const repeat = total > 1 ? ` · повтор ${current} з ${total}` : ''
+  return `${chart.title} · ряд ${currentRow(p, chart)} з ${lastRow(chart)}${repeat}`
 }
 
 export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [panel, setPanel] = useState<'backup' | 'look' | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
   const refresh = () =>
@@ -104,6 +111,15 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
           </li>
         ))}
       </ul>
+      <div className="links">
+        <button className="quiet" onClick={() => setPanel('backup')}>
+          Резервна копія
+          <span>{lastBackupText()}</span>
+        </button>
+        <button className="quiet" onClick={() => setPanel('look')}>
+          Вигляд
+        </button>
+      </div>
       <input
         ref={input}
         type="file"
@@ -118,6 +134,11 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
       <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
         {busy || 'Додати PDF'}
       </button>
+      {panel && (
+        <Panel title={panel === 'backup' ? 'Резервна копія' : 'Вигляд'} onClose={() => setPanel(null)}>
+          {panel === 'backup' ? <BackupPanel onRestored={refresh} /> : <Appearance />}
+        </Panel>
+      )}
     </main>
   )
 }
