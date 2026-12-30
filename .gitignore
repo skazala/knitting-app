@@ -1,0 +1,6 @@
+node_modules
+dist
+public/pdfjs
+# Схеми захищені авторським правом: не потрапляють у git і на хостинг
+*.pdf
+*.PDF
