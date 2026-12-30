@@ -22,7 +22,35 @@ export interface Repeat {
 export const firstRow = (c: Chart) => c.rows[0].n
 export const lastRow = (c: Chart) => c.rows[c.rows.length - 1].n
 export const currentRow = (p: Project, c: Chart) => p.rows[c.id] ?? firstRow(c)
-export const repeatOf = (p: Project, c: Chart): Repeat => p.repeats?.[c.id] ?? { current: 1, total: 1 }
+export const repeatOf = (p: Project, c: Chart): Repeat => p.repeats?.[c.id] ?? { current: 1, total: writtenRepeats(p, c) }
+export const pageOf = (c: Chart, row: number) => c.rows.find((r) => r.n === row)?.lines?.[0].page ?? c.page
+
+/** Кількість повторів, указана в самому описі для обраного розміру. */
+function writtenRepeats(p: Project, c: Chart): number {
+  const r = c.text?.repeats
+  if (!r) return 1
+  return Math.max(1, (r.length === 1 ? r[0] : r[p.size ?? -1]) ?? 1)
+}
+
+/** Обирає розмір і оновлює повтори там, де їх задано в описі. */
+export function setSize(p: Project, size: number): Project {
+  const next = { ...p, size }
+  const repeats = { ...p.repeats }
+  for (const c of p.charts)
+    if (c.text?.repeats && repeats[c.id]) {
+      const total = writtenRepeats(next, c)
+      repeats[c.id] = { total, current: Math.min(repeats[c.id].current, total) }
+    }
+  return { ...next, repeats }
+}
+
+export const rowName = (c: Chart, row: number) => c.rows.find((r) => r.n === row)?.label ?? `Ряд ${row}`
+
+/** Де ми зараз: «ряд 7 з 19» або «Short Row 3, крок 3 з 9». */
+export function positionText(p: Project, c: Chart): string {
+  const row = currentRow(p, c)
+  return c.text ? `${rowName(c, row)}, крок ${row} з ${lastRow(c)}` : `ряд ${row} з ${lastRow(c)}`
+}
 
 /** Значення для показу: лічильник рядів після досягнення мети йде по колу. */
 export function counterShown(c: Counter): number {

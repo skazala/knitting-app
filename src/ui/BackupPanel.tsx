@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { buildBackup, readBackup } from '../lib/backup'
 import { addProject, listProjects, loadFile, type Project } from '../lib/db'
-import { currentRow } from '../lib/progress'
+import { positionText } from '../lib/progress'
 
 const KEY = 'lastBackup'
 const date = (t: number) => new Date(t).toLocaleDateString('uk', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -17,7 +17,7 @@ export function lastBackupText(): string {
 
 const where = (p: Project) => {
   const c = p.charts.find((c) => c.id === p.chartId)
-  return c ? `${c.title}, ряд ${currentRow(p, c)}` : 'не розпочато'
+  return c ? `${c.title}, ${positionText(p, c)}` : 'не розпочато'
 }
 
 export function BackupPanel({ onRestored }: { onRestored: () => void }) {

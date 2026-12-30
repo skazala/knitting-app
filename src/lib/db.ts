@@ -20,7 +20,15 @@ export interface Project {
   /** Нотатки: схема → ряд → текст. */
   notes?: Record<string, Record<number, string>>
   counters?: Counter[]
+  /** Назви розмірів у текстовому описі та номер обраного (від 0). */
+  sizes?: string[]
+  size?: number
+  /** Версія пошуку, якою вже переглянуто PDF. */
+  scanned?: number
 }
+
+/** 2 — додано пошук текстових описів. */
+export const SCAN_VERSION = 2
 
 interface Schema extends DBSchema {
   projects: { key: string; value: Project }

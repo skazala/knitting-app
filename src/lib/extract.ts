@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { addSections, type Box } from './cells'
 import { detectCharts, type Chart, type Token } from './detectCharts'
+import { detectText, type TextLine, type TextScan } from './detectText'
 
 /** Текст сторінки в координатах «зліва згори» з урахуванням повороту сторінки. */
 export async function pageTokens(page: PDFPageProxy): Promise<Token[]> {
@@ -23,6 +24,33 @@ export async function pageTokens(page: PDFPageProxy): Promise<Token[]> {
     })
   }
   return tokens
+}
+
+/** Рядки тексту в тому порядку, в якому їх записано в PDF: так колонки не перемішуються. */
+export async function pageLines(page: PDFPageProxy): Promise<TextLine[]> {
+  const lines: TextLine[] = []
+  for (const t of await pageTokens(page)) {
+    const text = t.text.replace(/[\u200b\u00ad]/g, '').replace(/\s+/g, ' ')
+    if (!text.trim()) continue
+    const last = lines[lines.length - 1]
+    const gap = last ? t.x - last.x1 : 0
+    if (last && Math.abs(last.y - t.y) < t.h * 0.35 && gap > -t.h * 0.5 && gap < t.h * 1.5) {
+      last.text += (gap > t.h * 0.12 && !last.text.endsWith(' ') ? ' ' : '') + text
+      last.x1 = t.x + t.w
+      last.h = Math.max(last.h, t.h)
+    } else lines.push({ text, page: page.pageNumber, x0: t.x, x1: t.x + t.w, y: t.y, h: t.h })
+  }
+  return lines.map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() }))
+}
+
+export async function findText(doc: PDFDocumentProxy): Promise<TextScan> {
+  const pages: TextLine[][] = []
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n)
+    pages.push(await pageLines(page))
+    page.cleanup()
+  }
+  return detectText(pages)
 }
 
 type Matrix = number[]

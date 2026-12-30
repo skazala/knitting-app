@@ -1,4 +1,5 @@
 import type { Section } from './cells'
+import type { TextLine } from './detectText'
 import type { ManualInput } from './manualChart'
 
 /** Фрагмент тексту сторінки. Координати в пунктах, початок у лівому верхньому куті. */
@@ -17,6 +18,9 @@ export interface ChartRow {
   y: number
   /** Групи петель зліва направо; немає, якщо сітку намальовано не окремими клітинками. */
   sections?: Section[]
+  /** Для текстового опису: назва («Short Row 3») і рядки тексту. */
+  label?: string
+  lines?: TextLine[]
 }
 
 /** По колу; поворотними рядами (непарні справа наліво); поворотними навпаки. */
@@ -37,6 +41,8 @@ export interface Chart {
   reading?: Reading
   /** Дані рамки, якщо схему обведено вручну. */
   manual?: ManualInput
+  /** Це текстовий опис; repeats — кількість повторів для кожного розміру (або одна для всіх). */
+  text?: { repeats?: number[] }
 }
 
 interface Label {

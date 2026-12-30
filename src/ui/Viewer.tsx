@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Box } from '../lib/cells'
-import { loadFile, saveProject, type Project } from '../lib/db'
+import { loadFile, saveProject, SCAN_VERSION, type Project } from '../lib/db'
 import type { Chart } from '../lib/detectCharts'
+import { findText } from '../lib/extract'
 import { isRightToLeft } from '../lib/manualChart'
 import { openPdf, type PDFDocumentProxy } from '../lib/pdf'
 import {
@@ -13,10 +14,14 @@ import {
   nextRow,
   noteOf,
   openChart,
+  pageOf,
+  positionText,
   previousRow,
   repeatOf,
+  rowName,
   setNote,
   setRepeats,
+  setSize,
 } from '../lib/progress'
 import { Appearance } from './Appearance'
 import { CounterChip, CounterList } from './Counters'
@@ -24,14 +29,16 @@ import { FrameEditor } from './FrameEditor'
 import { PageView } from './PageView'
 import { Panel } from './Panel'
 import { ReadingSelect } from './ReadingSelect'
+import { Instruction, SizePicker, StepEditor } from './TextTools'
 import { usePageBox } from './usePageBox'
 import { useWakeLock } from './useWakeLock'
 
-type PanelName = 'charts' | 'rows' | 'counters' | 'note' | 'look' | null
+type PanelName = 'charts' | 'rows' | 'counters' | 'note' | 'look' | 'steps' | null
 
 /** Схема з невеликими полями; знизу лишаємо місце для номерів петель. */
 function chartRegion(c: Chart, page: Box): Box {
   const h = c.rowHeight
+  if (c.text) return { ...page, x0: Math.max(page.x0, c.x0 - 14), x1: Math.min(page.x1, c.x1 + 14) }
   if (c.manual) {
     const pad = Math.max(h, 16)
     const ys = c.manual.quad.map((p) => p.y)
@@ -53,6 +60,7 @@ function chartRegion(c: Chart, page: Box): Box {
 
 /** Петлі в порядку в'язання зі стрілкою напрямку. */
 function stitchText(chart: Chart, row: number): string {
+  if (chart.text) return `крок ${row} з ${lastRow(chart)}`
   const s = chart.rows.find((r) => r.n === row)?.sections
   const rtl = isRightToLeft(chart, row)
   if (!s) return rtl ? '← справа наліво' : 'зліва направо →'
@@ -82,7 +90,7 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
   const note = chart ? noteOf(project, chart, row) : ''
   const counters = project.counters ?? []
   const close = () => setPanel(null)
-  const page = fullPage ?? chart?.page ?? 1
+  const page = fullPage ?? (chart ? pageOf(chart, row) : 1)
   const pageBox = usePageBox(doc, page)
 
   useEffect(() => {
@@ -103,6 +111,29 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
       void opened?.loadingTask.destroy()
     }
   }, [initial.id])
+
+  // Проєкти, додані до появи цієї можливості, переглядаємо ще раз.
+  const outdated = (project.scanned ?? 1) < SCAN_VERSION
+  useEffect(() => {
+    if (!doc || !outdated) return
+    let alive = true
+    findText(doc).then(
+      ({ sections, sizes }) => {
+        if (!alive) return
+        setProject((old) =>
+          (old.scanned ?? 1) >= SCAN_VERSION
+            ? old
+            : { ...old, charts: [...old.charts, ...sections], sizes, scanned: SCAN_VERSION },
+        )
+        if (sections.length && !initial.charts.length) {
+          setFullPage(null)
+          setPanel('charts')
+        }
+      },
+      (e) => console.error(e),
+    )
+    return () => void (alive = false)
+  }, [doc, outdated, initial.charts.length])
 
   const first = useRef(true)
   useEffect(() => {
@@ -178,16 +209,22 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
     )
   }
 
-  const shown = fullPage !== null && chart?.page !== fullPage ? null : chart
+  const shown = fullPage !== null && (!chart || pageOf(chart, row) !== fullPage) ? null : chart
+  // Текст показуємо на всю ширину, сітку — збільшеною.
+  const whole = fullPage !== null || !!chart?.text
 
   return (
     <div className="viewer">
       <header>
         <button className="quiet" onClick={onClose}>
-          ‹ Схеми
+          ‹ Проєкти
         </button>
         {chart ? (
-          <button className="title" onClick={() => setPanel('charts')}>
+          <button
+            className="title pick"
+            aria-label={`Обрати іншу схему. Зараз: ${chart.title}`}
+            onClick={() => setPanel('charts')}
+          >
             <strong>{chart.title}</strong>
             <span>
               {[chart.size && `Розмір ${chart.size}`, chart.subtitle].filter(Boolean).join(' · ') || 'Обрати схему'}
@@ -217,9 +254,9 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
           region={region}
           chart={shown}
           row={row}
-          whole={fullPage !== null}
-          zoom={fullPage === null ? project.zoom : pageZoom}
-          onZoom={fullPage === null ? (zoom) => patch({ zoom }) : setPageZoom}
+          whole={whole}
+          zoom={whole ? pageZoom : project.zoom}
+          onZoom={whole ? setPageZoom : (zoom) => patch({ zoom })}
         />
       ) : (
         <div className="stage loading">{!error && 'Відкриваю…'}</div>
@@ -249,6 +286,7 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
       ) : (
         chart && (
           <footer>
+            {chart.text && <Instruction project={project} chart={chart} row={row} onSize={() => setPanel('charts')} />}
             {note && (
               <button className="note" onClick={() => setPanel('note')}>
                 {note}
@@ -285,7 +323,7 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
             </button>
             <button className="counter" onClick={() => setPanel('rows')}>
               <strong>
-                Ряд {row} <small>з {lastRow(chart)}</small>
+                {rowName(chart, row)} {!chart.text && <small>з {lastRow(chart)}</small>}
               </strong>
               <span>{stitchText(chart, row)}</span>
               {repeat.total > 1 && (
@@ -307,7 +345,13 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
             project={project}
             current={chart}
             onPick={pickChart}
-            onEdit={(c) => edit(c.page, c)}
+            onEdit={(c) => {
+              if (!c.text) return edit(c.page, c)
+              setProject((old) => ({ ...old, chartId: c.id }))
+              setFullPage(null)
+              setPanel('steps')
+            }}
+            onSize={(i) => setProject((old) => setSize(old, i))}
             onRemove={removeChart}
           />
           <button
@@ -324,18 +368,20 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
       {panel === 'rows' && chart && (
         <Panel title="Ряди" onClose={close}>
           <div className="row-settings">
-            <ReadingSelect
-              value={chart.reading ?? 'round'}
-              onChange={(reading) =>
-                patch({
-                  charts: project.charts.map((c) =>
-                    c.id === chart.id ? { ...c, reading, ...(c.manual && { manual: { ...c.manual, reading } }) } : c,
-                  ),
-                })
-              }
-            />
+            {!chart.text && (
+              <ReadingSelect
+                value={chart.reading ?? 'round'}
+                onChange={(reading) =>
+                  patch({
+                    charts: project.charts.map((c) =>
+                      c.id === chart.id ? { ...c, reading, ...(c.manual && { manual: { ...c.manual, reading } }) } : c,
+                    ),
+                  })
+                }
+              />
+            )}
             <div className="field">
-              <span>Повторів схеми у висоту</span>
+              <span>{chart.text ? 'Скільки разів в’язати ці ряди' : 'Повторів схеми у висоту'}</span>
               <div className="stepper">
                 <button
                   aria-label="Менше повторів"
@@ -355,7 +401,7 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
               </div>
             </div>
           </div>
-          <div className="rows">
+          <div className="rows" data-text={!!chart.text}>
             {chart.rows.map((r) => (
               <button
                 key={r.n}
@@ -366,10 +412,15 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
                   close()
                 }}
               >
-                {r.n}
+                {r.label ?? r.n}
               </button>
             ))}
           </div>
+        </Panel>
+      )}
+      {panel === 'steps' && chart?.text && (
+        <Panel title={`${chart.title}: ряди`} onClose={close}>
+          <StepEditor chart={chart} onChange={setProject} />
         </Panel>
       )}
       {panel === 'counters' && (
@@ -383,7 +434,7 @@ export function Viewer({ initial, onClose }: { initial: Project; onClose: () => 
         </Panel>
       )}
       {panel === 'note' && chart && (
-        <Panel title={`Нотатка до ряду ${row}`} onClose={close}>
+        <Panel title={chart.text ? `Нотатка: ${rowName(chart, row)}` : `Нотатка до ряду ${row}`} onClose={close}>
           <NoteForm
             text={note}
             onSave={(text) => {
@@ -432,11 +483,15 @@ interface ChartListProps {
   onPick: (c: Chart) => void
   onEdit: (c: Chart) => void
   onRemove: (c: Chart) => void
+  onSize: (i: number) => void
 }
 
-function ChartList({ project, current, onPick, onEdit, onRemove }: ChartListProps) {
-  const sizes = [...new Set(project.charts.map((c) => c.size))]
-  const [picked, setSize] = useState(current?.size ?? sizes[0])
+/** Схеми ділимо за розмірами; описи й обведені вручну — окремо. */
+const groupOf = (c: Chart) => (c.text ? 'Текст' : c.size || 'Мої')
+
+function ChartList({ project, current, onPick, onEdit, onRemove, onSize }: ChartListProps) {
+  const sizes = [...new Set(project.charts.map(groupOf))]
+  const [picked, setPicked] = useState(current ? groupOf(current) : sizes[0])
   const size = sizes.includes(picked) ? picked : sizes[0]
   return (
     <>
@@ -444,15 +499,18 @@ function ChartList({ project, current, onPick, onEdit, onRemove }: ChartListProp
         <div className="sizes">
           <span>Розмір</span>
           {sizes.map((s) => (
-            <button key={s} aria-pressed={s === size} onClick={() => setSize(s)}>
-              {s || 'Мої'}
+            <button key={s} aria-pressed={s === size} onClick={() => setPicked(s)}>
+              {s}
             </button>
           ))}
         </div>
       )}
+      {size === 'Текст' && !!project.sizes?.length && (
+        <SizePicker sizes={project.sizes} value={project.size} onPick={onSize} />
+      )}
       <ul className="charts">
         {project.charts
-          .filter((c) => c.size === size)
+          .filter((c) => groupOf(c) === size)
           .map((c) => (
             <li key={c.id}>
               <button aria-current={c.id === project.chartId} onClick={() => onPick(c)}>
@@ -460,16 +518,22 @@ function ChartList({ project, current, onPick, onEdit, onRemove }: ChartListProp
                 <span>
                   {[
                     c.subtitle,
-                    project.done[c.id] ? 'завершено' : `ряд ${currentRow(project, c)} з ${lastRow(c)}`,
+                    c.text && `с. ${c.page}`,
+                    project.done[c.id]
+                      ? 'завершено'
+                      : c.text && !project.rows[c.id]
+                        ? `рядів: ${c.rows.length}`
+                        : positionText(project, c),
+                    repeatOf(project, c).total > 1 && `повторів: ${repeatOf(project, c).total}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
               </button>
-              {c.manual && (
+              {(c.manual || (c.text && c.id === project.chartId)) && (
                 <div>
                   <button className="quiet" onClick={() => onEdit(c)}>
-                    Змінити рамку
+                    {c.text ? 'Виправити ряди' : 'Змінити рамку'}
                   </button>
                   <button className="quiet" onClick={() => onRemove(c)}>
                     Видалити
