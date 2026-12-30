@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Box } from '../lib/cells'
 import type { Chart } from '../lib/detectCharts'
+import { isRightToLeft, rowSpan, strip, type Point } from '../lib/manualChart'
 import type { PDFDocumentProxy } from '../lib/pdf'
 
 /** iOS не малює надто великі полотна. */
@@ -18,9 +19,11 @@ interface Props {
   whole: boolean
   zoom: number | null
   onZoom: (z: number | null) => void
+  /** Додатковий шар над сторінкою. */
+  children?: (scale: number) => ReactNode
 }
 
-export function PageView({ doc, page, region, chart, row, whole, zoom, onZoom }: Props) {
+export function PageView({ doc, page, region, chart, row, whole, zoom, onZoom, children }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -147,6 +150,7 @@ export function PageView({ doc, page, region, chart, row, whole, zoom, onZoom }:
         <div className="sheet-page" style={{ width: width * scale, height: height * scale }}>
           <canvas ref={canvas} />
           {chart && current && <Highlight chart={chart} row={row} region={region} />}
+          {scale > 0 && children?.(scale)}
         </div>
       </div>
       <div className="zoom">
@@ -161,24 +165,58 @@ export function PageView({ doc, page, region, chart, row, whole, zoom, onZoom }:
   )
 }
 
-function Highlight({ chart, row, region }: { chart: Chart; row: number; region: Box }) {
+const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [
+  { x: x0, y: y0 },
+  { x: x1, y: y0 },
+  { x: x1, y: Math.max(y0, y1) },
+  { x: x0, y: Math.max(y0, y1) },
+]
+
+function shapes(chart: Chart, row: number): { dims: Point[][]; bands: Point[][] } {
+  const m = chart.manual
+  if (m) {
+    const [t0, t1] = rowSpan(row - m.firstRow, m.rows, m.fromBottom)
+    return { dims: [strip(m.quad, 0, t0), strip(m.quad, t1, 1)], bands: [strip(m.quad, t0, t1)] }
+  }
   const h = chart.rowHeight
   const r = chart.rows.find((r) => r.n === row)!
   const ys = chart.rows.map((r) => r.y)
-  const top = Math.min(...ys) - h / 2
-  const bottom = Math.max(...ys) + h / 2
   const x0 = chart.x0 - 2
-  const w = chart.x1 - chart.x0 + 4
+  const x1 = chart.x1 + 2
   const y = r.y - h / 2
-  // Кожну групу петель обводимо окремо: роздільник рапорту лишається поза підсвіткою.
-  const bands = r.sections ?? [{ x0: chart.x0, x1: chart.x1 }]
+  return {
+    dims: [rect(x0, Math.min(...ys) - h / 2, x1, y), rect(x0, y + h, x1, Math.max(...ys) + h / 2)],
+    // Кожну групу петель обводимо окремо: роздільник рапорту лишається поза підсвіткою.
+    bands: (r.sections ?? [chart]).map((b) => rect(b.x0, y, b.x1, y + h)),
+  }
+}
+
+function Highlight({ chart, row, region }: { chart: Chart; row: number; region: Box }) {
+  const { dims, bands } = shapes(chart, row)
+  const points = (q: Point[]) => q.map((p) => `${p.x},${p.y}`).join(' ')
+
+  // Трикутник з того боку, звідки починають ряд; для схем із номерами — за номером ряду.
+  const rtl = isRightToLeft(chart, row)
+  const start = rtl ? bands[bands.length - 1] : bands[0]
+  const [a, b] = rtl ? [start[1], start[2]] : [start[0], start[3]]
+  const s = Math.min(chart.rowHeight, 14) * (rtl ? 1 : -1)
+  const labelled = !chart.manual && chart.rows.find((r) => r.n === row)?.sections
+  const x = (a.x + b.x) / 2 + s * (labelled ? 1.5 : 0.3)
+  const y = (a.y + b.y) / 2
+  const arrow = [
+    { x, y },
+    { x: x + s * 0.8, y: y - s * 0.45 },
+    { x: x + s * 0.8, y: y + s * 0.45 },
+  ]
   return (
     <svg className="highlight" viewBox={`${region.x0} ${region.y0} ${region.x1 - region.x0} ${region.y1 - region.y0}`}>
-      <rect className="dim" x={x0} y={top} width={w} height={Math.max(0, y - top)} />
-      <rect className="dim" x={x0} y={y + h} width={w} height={Math.max(0, bottom - y - h)} />
-      {bands.map((b) => (
-        <rect key={b.x0} className="band" x={b.x0} y={y} width={b.x1 - b.x0} height={h} />
+      {dims.map((q, i) => (
+        <polygon key={i} className="dim" points={points(q)} />
       ))}
+      {bands.map((q, i) => (
+        <polygon key={i} className="band" points={points(q)} />
+      ))}
+      <polygon className="arrow" points={points(arrow)} />
     </svg>
   )
 }

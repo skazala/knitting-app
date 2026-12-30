@@ -60,6 +60,24 @@ button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 .highlight { pointer-events: none; }
 .dim { fill: #fff; opacity: 0.55; }
 .band { fill: var(--mark); fill-opacity: 0.16; stroke: var(--mark); stroke-width: 1.3; }
+.arrow { fill: var(--mark); }
+.frame { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.grid { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0.7; vector-effect: non-scaling-stroke; }
+.first-row { fill: var(--mark); opacity: 0.4; }
+.handle { position: absolute; width: 44px; height: 44px; min-height: 0; margin: -22px 0 0 -22px; padding: 0; touch-action: none; cursor: grab; }
+.handle::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+.form {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  padding: 10px calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 10px);
+}
+.field { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; font-size: 13px; color: var(--muted); }
+.field.wide { grid-column: span 2; }
+.field input, .field select { font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; width: 100%; padding: 0 10px; }
+.field input::placeholder { font-size: 13px; }
+.panel .field { margin-bottom: 12px; }
+.frame-button { grid-column: 1 / -1; }
+.viewer footer .frame-button { min-height: 48px; }
+@media (max-width: 600px) { .form { grid-template-columns: repeat(2, 1fr); } }
 .zoom { position: absolute; right: calc(env(safe-area-inset-right) + 10px); bottom: 10px; display: grid; gap: 8px; }
 .zoom button { width: 44px; padding: 0; font-size: 24px; line-height: 1; background: var(--surface); border: 1px solid var(--line); }
 
@@ -86,7 +104,7 @@ button:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 .sizes button, .rows button { background: var(--surface); border: 1px solid var(--line); min-width: 44px; padding: 0 8px; }
 .sizes [aria-pressed='true'], .rows [aria-current='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .charts { display: grid; gap: 8px; }
-.charts button { width: 100%; text-align: left; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); }
+.charts li > button { width: 100%; text-align: left; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); }
 .charts [aria-current='true'] { border-color: var(--accent); }
 .charts strong { display: block; font-size: 15px; }
 .charts span { font-size: 13px; color: var(--muted); }

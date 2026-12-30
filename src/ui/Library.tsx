@@ -11,7 +11,7 @@ const plural = (n: number, one: string, few: string, many: string) => {
 
 function progressText(p: Project): string {
   const chart = p.charts.find((c) => c.id === p.chartId)
-  if (!chart) return p.charts.length ? plural(p.charts.length, 'схема', 'схеми', 'схем') : 'Ряди не знайдено, лише перегляд'
+  if (!chart) return p.charts.length ? plural(p.charts.length, 'схема', 'схеми', 'схем') : 'Обведіть схему рамкою, щоб почати'
   return `${chart.title} · ряд ${p.rows[chart.id] ?? chart.rows[0].n} з ${chart.rows[chart.rows.length - 1].n}`
 }
 
@@ -75,7 +75,7 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
         </p>
       )}
       {projects?.length === 0 && !busy && (
-        <p className="empty">Додайте PDF зі схемою. Додаток сам знайде ряди й підсвітить той, який ви в’яжете.</p>
+        <p className="empty">Додайте PDF зі схемою. Додаток знайде ряди за номерами й підсвітить той, який ви в’яжете. Скан або схему без номерів можна обвести рамкою.</p>
       )}
       <ul className="projects">
         {projects?.map((p) => (

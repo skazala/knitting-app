@@ -1,4 +1,5 @@
 import type { Section } from './cells'
+import type { ManualInput } from './manualChart'
 
 /** Фрагмент тексту сторінки. Координати в пунктах, початок у лівому верхньому куті. */
 export interface Token {
@@ -18,6 +19,9 @@ export interface ChartRow {
   sections?: Section[]
 }
 
+/** По колу; поворотними рядами (непарні справа наліво); поворотними навпаки. */
+export type Reading = 'round' | 'flat' | 'flat-reversed'
+
 export interface Chart {
   id: string
   page: number
@@ -29,6 +33,10 @@ export interface Chart {
   rowHeight: number
   x0: number
   x1: number
+  /** Немає значення — в'яжемо по колу. */
+  reading?: Reading
+  /** Дані рамки, якщо схему обведено вручну. */
+  manual?: ManualInput
 }
 
 interface Label {
