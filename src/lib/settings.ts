@@ -1,11 +1,7 @@
 export type Theme = 'auto' | 'light' | 'dark'
 
-export const MARKS = [
-  { value: '#ff8a00', name: 'Помаранчевий' },
-  { value: '#e6007e', name: 'Рожевий' },
-  { value: '#0091ff', name: 'Блакитний' },
-  { value: '#ffd000', name: 'Жовтий' },
-]
+/** Назви кольорів у тому самому порядку — в i18n. */
+export const MARKS = ['#ff8a00', '#e6007e', '#0091ff', '#ffd000']
 
 export interface Settings {
   theme: Theme
@@ -24,7 +20,7 @@ export function loadSettings(): Settings {
   }
   return {
     theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'auto',
-    mark: MARKS.some((m) => m.value === s.mark) ? s.mark! : MARKS[0].value,
+    mark: s.mark && MARKS.includes(s.mark) ? s.mark : MARKS[0],
   }
 }
 

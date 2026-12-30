@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { t } from '../lib/i18n'
 import { counterShown, type Counter, type CounterMode } from '../lib/progress'
 
-const MODES: Record<CounterMode, string> = {
-  manual: 'Дотиком: +1',
-  'each-row': 'Сам додає +1 після кожного ряду',
-  'per-row': 'Дотиком, з нуля в кожному ряді',
-}
+const modes = (): Record<CounterMode, string> => ({
+  manual: t.countManual,
+  'each-row': t.countEachRow,
+  'per-row': t.countPerRow,
+})
 
 const digits = (v: string) => Number(v.replace(/\D/g, '').slice(0, 3))
 
@@ -13,7 +14,7 @@ export function CounterChip({ counter, onTap }: { counter: Counter; onTap: () =>
   const shown = counterShown(counter)
   const reached = counter.target > 0 && shown >= counter.target
   return (
-    <button className="chip" data-reached={reached} aria-label={`${counter.name}: ${shown}, додати один`} onClick={onTap}>
+    <button className="chip" data-reached={reached} aria-label={t.addOne(counter.name, shown)} onClick={onTap}>
       {counter.name}{' '}
       <strong>
         {shown}
@@ -36,26 +37,26 @@ export function CounterList({ counters, onChange }: { counters: Counter[]; onCha
           <li key={c.id}>
             <div>
               <strong>{c.name}</strong>
-              <span>{MODES[c.mode]}</span>
+              <span>{modes()[c.mode]}</span>
             </div>
-            <button aria-label={`${c.name}: мінус один`} onClick={() => set(c.id, { value: Math.max(0, c.value - 1) })}>
+            <button aria-label={t.minusOne(c.name)} onClick={() => set(c.id, { value: Math.max(0, c.value - 1) })}>
               −
             </button>
             <output>
               {counterShown(c)}
               {c.target > 0 && `/${c.target}`}
             </output>
-            <button aria-label={`${c.name}: плюс один`} onClick={() => set(c.id, { value: c.value + 1 })}>
+            <button aria-label={t.plusOne(c.name)} onClick={() => set(c.id, { value: c.value + 1 })}>
               +
             </button>
             <button className="quiet" onClick={() => set(c.id, { value: 0 })}>
-              Обнулити
+              {t.reset}
             </button>
             <button
               className="quiet"
-              onClick={() => confirm(`Видалити лічильник «${c.name}»?`) && onChange(counters.filter((x) => x.id !== c.id))}
+              onClick={() => confirm(t.confirmCounter(c.name)) && onChange(counters.filter((x) => x.id !== c.id))}
             >
-              Видалити
+              {t.remove}
             </button>
           </li>
         ))}
@@ -64,36 +65,47 @@ export function CounterList({ counters, onChange }: { counters: Counter[]; onCha
         className="new-counter"
         onSubmit={(e) => {
           e.preventDefault()
-          const counter = { id: `c${Date.now()}`, name: name.trim() || 'Лічильник', value: 0, target: digits(target), mode }
+          const counter = {
+            id: `c${Date.now()}`,
+            name: name.trim() || t.counter,
+            value: 0,
+            target: digits(target),
+            mode,
+          }
           onChange([...counters, counter])
           setName('')
           setTarget('')
         }}
       >
         <label className="field">
-          <span>Новий лічильник</span>
-          <input value={name} maxLength={30} placeholder="напр. Рапорт у колі" onChange={(e) => setName(e.target.value)} />
+          <span>{t.newCounter}</span>
+          <input
+            value={name}
+            maxLength={30}
+            placeholder={t.counterPlaceholder}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <label className="field">
-          <span>Мета</span>
+          <span>{t.target}</span>
           <input
             inputMode="numeric"
             value={target}
-            placeholder="без мети"
+            placeholder={t.noTarget}
             onChange={(e) => setTarget(e.target.value.replace(/\D/g, '').slice(0, 3))}
           />
         </label>
         <label className="field wide">
-          <span>Як рахувати</span>
+          <span>{t.howToCount}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value as CounterMode)}>
-            {Object.entries(MODES).map(([value, label]) => (
+            {Object.entries(modes()).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
           </select>
         </label>
-        <button className="primary">Додати лічильник</button>
+        <button className="primary">{t.addCounter}</button>
       </form>
     </>
   )

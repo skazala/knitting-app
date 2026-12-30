@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Box } from '../lib/cells'
 import type { Chart } from '../lib/detectCharts'
+import { t } from '../lib/i18n'
 import { isRightToLeft, rowSpan, strip, type Point } from '../lib/manualChart'
 import type { PDFDocumentProxy } from '../lib/pdf'
 
@@ -154,10 +155,10 @@ export function PageView({ doc, page, region, chart, row, whole, zoom, onZoom, c
         </div>
       </div>
       <div className="zoom">
-        <button aria-label="Збільшити" onClick={() => zoomTo(scale * 1.3)}>
+        <button aria-label={t.zoomIn} onClick={() => zoomTo(scale * 1.3)}>
           +
         </button>
-        <button aria-label="Зменшити" onClick={() => zoomTo(scale / 1.3)}>
+        <button aria-label={t.zoomOut} onClick={() => zoomTo(scale / 1.3)}>
           −
         </button>
       </div>

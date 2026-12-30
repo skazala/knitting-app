@@ -1,4 +1,5 @@
 import type { Chart, ChartRow } from './detectCharts'
+import { t } from './i18n'
 import { SIZED, sizedNumbers, sizeNames } from './textSizes'
 
 /** Рядок тексту на сторінці; координати в пунктах від лівого верхнього кута. */
@@ -218,7 +219,7 @@ export function detectText(input: TextLine[][]): TextScan {
       return {
         id: `t${i + 1}`,
         page: first.page,
-        title: d.title || `Опис, с. ${first.page}`,
+        title: d.title || t.untitledText(first.page),
         subtitle: rangeText(rows),
         size: '',
         rows,

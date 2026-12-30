@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['apple-touch-icon.png'],
+      includeAssets: ['apple-touch-icon.png', 'manifest.en.webmanifest'],
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,png,wasm,bcmap,pfb,ttf,icc}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import type { Project } from './db'
+import { t } from './i18n'
 
 const FORMAT = 'knitting-app-backup'
 const VERSION = 1
@@ -18,7 +19,7 @@ export interface Backup {
 export function buildBackup(items: BackupItem[], createdAt: number): Uint8Array<ArrayBuffer> {
   const zip: Zippable = {}
   const projects = items.map(({ project, file }) => {
-    const base = project.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim() || 'Схема'
+    const base = project.name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').trim() || 'PDF'
     let path = `pdf/${base}.pdf`
     for (let i = 2; path in zip; i++) path = `pdf/${base} (${i}).pdf`
     // PDF уже стиснутий, тож лише складаємо його в архів.
@@ -53,14 +54,14 @@ export function readBackup(data: Uint8Array): Backup {
     files = unzipSync(data)
     json = JSON.parse(strFromU8(files['backup.json']))
   } catch {
-    throw new Error('Це не резервна копія додатка або файл пошкоджено.')
+    throw new Error(t.backupUnreadable)
   }
   if (!isObject(json) || json.format !== FORMAT || !Array.isArray(json.projects))
-    throw new Error('Це не резервна копія додатка.')
-  if (Number(json.version) > VERSION) throw new Error('Копію зроблено в новішій версії. Спершу оновіть додаток.')
+    throw new Error(t.backupForeign)
+  if (Number(json.version) > VERSION) throw new Error(t.backupNewer)
   const items = json.projects.map((entry: unknown): BackupItem => {
     const file = isObject(entry) && typeof entry.path === 'string' ? files[entry.path] : undefined
-    if (!file || !isObject(entry) || !isProject(entry.project)) throw new Error('Резервна копія пошкоджена.')
+    if (!file || !isObject(entry) || !isProject(entry.project)) throw new Error(t.backupBroken)
     return { project: entry.project, file: file.slice().buffer as ArrayBuffer }
   })
   return { createdAt: Number(json.createdAt), items }

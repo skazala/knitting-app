@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { addProject, deleteProject, listProjects, saveProject, SCAN_VERSION, type Project } from '../lib/db'
 import { findCharts, findText } from '../lib/extract'
+import { lang, setLang, t, type Lang } from '../lib/i18n'
 import { openPdf, OPS } from '../lib/pdf'
 import { positionText, repeatOf } from '../lib/progress'
 import { Appearance } from './Appearance'
 import { BackupPanel, lastBackupText } from './BackupPanel'
 import { Panel } from './Panel'
 
-const plural = (n: number, one: string, few: string, many: string) => {
-  const d = n % 10
-  const h = n % 100
-  return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many}`
-}
+const LANGS: [Lang, string, string][] = [
+  ['uk', 'Укр', 'Українська'],
+  ['en', 'Eng', 'English'],
+]
 
 function progressText(p: Project): string {
   const chart = p.charts.find((c) => c.id === p.chartId)
-  if (!chart) return p.charts.length ? plural(p.charts.length, 'схема', 'схеми', 'схем') : 'Обведіть схему рамкою, щоб почати'
+  if (!chart) return p.charts.length ? t.charts(p.charts.length) : t.drawFrameFirst
   const { current, total } = repeatOf(p, chart)
-  const repeat = total > 1 ? ` · повтор ${current} з ${total}` : ''
+  const repeat = total > 1 ? ` · ${t.repeatOf(current, total)}` : ''
   return `${chart.title} · ${positionText(p, chart)}${repeat}`
 }
 
@@ -31,17 +31,17 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
   const refresh = () =>
     listProjects().then(setProjects, () => {
       setProjects([])
-      setError('Не вдалося відкрити сховище. У приватному режимі Safari дані не зберігаються.')
+      setError(t.noStorage)
     })
   useEffect(() => void refresh(), [])
 
   async function add(file: File) {
     setError('')
-    setBusy('Відкриваю PDF…')
+    setBusy(t.openingPdf)
     try {
       const data = await file.arrayBuffer()
       const doc = await openPdf(data)
-      const charts = await findCharts(doc, OPS, (n, total) => setBusy(`Шукаю схеми: сторінка ${n} з ${total}`))
+      const charts = await findCharts(doc, OPS, (n, total) => setBusy(t.scanning(n, total)))
       const text = await findText(doc)
       const now = Date.now()
       const project: Project = {
@@ -64,13 +64,7 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
     } catch (e) {
       console.error(e)
       const name = (e as Error)?.name
-      setError(
-        name === 'PasswordException'
-          ? 'Цей PDF захищено паролем.'
-          : name === 'QuotaExceededError'
-            ? 'На телефоні бракує місця для цього файлу.'
-            : 'Не вдалося прочитати файл. Перевірте, що це PDF.',
-      )
+      setError(name === 'PasswordException' ? t.password : name === 'QuotaExceededError' ? t.noSpace : t.badPdf)
     } finally {
       setBusy('')
     }
@@ -78,15 +72,22 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
 
   return (
     <main className="library">
-      <h1>Мої проєкти</h1>
+      <div className="library-head">
+        <h1>{t.projects}</h1>
+        <div className="segmented" role="group" aria-label="Мова / Language">
+          {LANGS.map(([code, short, name]) => (
+            <button key={code} lang={code} aria-label={name} aria-pressed={code === lang} onClick={() => setLang(code)}>
+              {short}
+            </button>
+          ))}
+        </div>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {projects?.length === 0 && !busy && (
-        <p className="empty">Додайте PDF зі схемою. Додаток знайде ряди за номерами й підсвітить той, який ви в’яжете. Текстові описи англійською теж підходять, а скан або схему без номерів можна обвести рамкою.</p>
-      )}
+      {projects?.length === 0 && !busy && <p className="empty">{t.empty}</p>}
       <ul className="projects">
         {projects?.map((p) => (
           <li key={p.id}>
@@ -97,30 +98,30 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
             <button
               className="quiet"
               onClick={async () => {
-                const name = prompt('Назва проєкту', p.name)?.trim()
+                const name = prompt(t.projectName, p.name)?.trim()
                 if (name) await saveProject({ ...p, name }).then(refresh)
               }}
             >
-              Назвати
+              {t.rename}
             </button>
             <button
               className="quiet"
               onClick={async () => {
-                if (confirm(`Видалити «${p.name}» разом із прогресом?`)) await deleteProject(p.id).then(refresh)
+                if (confirm(t.confirmProject(p.name))) await deleteProject(p.id).then(refresh)
               }}
             >
-              Видалити
+              {t.remove}
             </button>
           </li>
         ))}
       </ul>
       <div className="links">
         <button className="quiet" onClick={() => setPanel('backup')}>
-          Резервна копія
+          {t.backup}
           <span>{lastBackupText()}</span>
         </button>
         <button className="quiet" onClick={() => setPanel('look')}>
-          Вигляд
+          {t.look}
         </button>
       </div>
       <input
@@ -135,10 +136,10 @@ export function Library({ onOpen }: { onOpen: (p: Project) => void }) {
         }}
       />
       <button className="primary" disabled={!!busy} onClick={() => input.current?.click()}>
-        {busy || 'Додати PDF'}
+        {busy || t.addPdf}
       </button>
       {panel && (
-        <Panel title={panel === 'backup' ? 'Резервна копія' : 'Вигляд'} onClose={() => setPanel(null)}>
+        <Panel title={panel === 'backup' ? t.backup : t.look} onClose={() => setPanel(null)}>
           {panel === 'backup' ? <BackupPanel onRestored={refresh} /> : <Appearance />}
         </Panel>
       )}

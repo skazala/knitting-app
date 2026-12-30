@@ -1,5 +1,6 @@
 import type { Section } from './cells'
 import type { TextLine } from './detectText'
+import { t } from './i18n'
 import type { ManualInput } from './manualChart'
 
 /** Фрагмент тексту сторінки. Координати в пунктах, початок у лівому верхньому куті. */
@@ -230,6 +231,6 @@ export function detectCharts(tokens: Token[], page: number, pageWidth: number): 
   return charts.map(({ top: _top, ...c }, i) => ({
     ...c,
     id: `p${page}-${i + 1}`,
-    title: c.title || `Схема ${i + 1}, с. ${page}`,
+    title: c.title || t.untitledChart(i + 1, page),
   }))
 }

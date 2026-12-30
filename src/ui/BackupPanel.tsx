@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { buildBackup, readBackup } from '../lib/backup'
 import { addProject, listProjects, loadFile, type Project } from '../lib/db'
+import { lang, t } from '../lib/i18n'
 import { positionText } from '../lib/progress'
 
 const KEY = 'lastBackup'
-const date = (t: number) => new Date(t).toLocaleDateString('uk', { day: 'numeric', month: 'long', year: 'numeric' })
+const date = (time: number) =>
+  new Date(time).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
 
 export function lastBackupText(): string {
   try {
-    const t = Number(localStorage.getItem(KEY))
-    return t ? `остання ${date(t)}` : 'ще не було'
+    const time = Number(localStorage.getItem(KEY))
+    return time ? t.backupLast(date(time)) : t.backupNever
   } catch {
     return ''
   }
@@ -17,7 +19,7 @@ export function lastBackupText(): string {
 
 const where = (p: Project) => {
   const c = p.charts.find((c) => c.id === p.chartId)
-  return c ? `${c.title}, ${positionText(p, c)}` : 'не розпочато'
+  return c ? `${c.title}, ${positionText(p, c)}` : t.notStarted
 }
 
 export function BackupPanel({ onRestored }: { onRestored: () => void }) {
@@ -46,7 +48,7 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
   useEffect(() => {
     prepare().catch((e) => {
       console.error(e)
-      setError('Не вдалося підготувати копію.')
+      setError(t.backupPrepareFailed)
     })
   }, [])
 
@@ -63,11 +65,11 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
         setTimeout(() => URL.revokeObjectURL(url), 60_000)
       }
       localStorage.setItem(KEY, String(Date.now()))
-      setMessage('Готово. Перевірте, що файл з’явився там, куди ви його зберегли.')
+      setMessage(t.backupSaved)
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
       console.error(e)
-      setError('Не вдалося зберегти копію.')
+      setError(t.backupSaveFailed)
     }
   }
 
@@ -80,37 +82,32 @@ export function BackupPanel({ onRestored }: { onRestored: () => void }) {
       let restored = 0
       for (const { project, file } of backup.items) {
         const here = existing.get(project.id)
-        const question =
-          here &&
-          `«${here.name}» уже є на цьому пристрої.\n\nЗараз: ${where(here)}\nУ копії від ${date(backup.createdAt)}: ${where(project)}\n\nЗамінити версією з копії?`
+        const question = here && t.backupReplace(here.name, where(here), date(backup.createdAt), where(project))
         if (question && !confirm(question)) continue
         await addProject(project, file)
         restored++
       }
-      setMessage(`Відновлено проєктів: ${restored} з ${backup.items.length}.`)
+      setMessage(t.backupRestored(restored, backup.items.length))
       onRestored()
       await prepare()
     } catch (e) {
       console.error(e)
-      setError((e as Error).name === 'QuotaExceededError' ? 'На пристрої бракує місця.' : (e as Error).message)
+      setError((e as Error).name === 'QuotaExceededError' ? t.deviceFull : (e as Error).message)
     }
   }
 
   return (
     <div className="backup">
-      <p>
-        Копія — один ZIP-файл з усіма PDF, рядами, рамками, нотатками й лічильниками. Збережіть його у «Файли», найкраще в
-        iCloud Drive.
-      </p>
+      <p>{t.backupAbout}</p>
       <button className="primary" disabled={!file} onClick={save}>
         {file
-          ? `Зберегти копію (${(file.size / 1024 / 1024).toLocaleString('uk', { maximumFractionDigits: 1 })} МБ)`
+          ? t.backupSave((file.size / 1024 / 1024).toLocaleString(lang, { maximumFractionDigits: 1 }))
           : count === 0
-            ? 'Ще немає чого зберігати'
-            : 'Готую копію…'}
+            ? t.backupNothing
+            : t.backupPreparing}
       </button>
       <button className="step" onClick={() => input.current?.click()}>
-        Відновити з копії
+        {t.backupRestore}
       </button>
       <input
         ref={input}

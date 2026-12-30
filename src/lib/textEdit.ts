@@ -1,6 +1,7 @@
 import type { Project } from './db'
 import type { Chart, ChartRow } from './detectCharts'
 import { parseLabel, rangeText } from './detectText'
+import { t } from './i18n'
 
 /** Замінює ряди опису й переносить поточний ряд і нотатки на нові номери. */
 function replaceRows(p: Project, c: Chart, rows: ChartRow[], moved: (n: number) => number): Project {
@@ -45,7 +46,7 @@ export function splitStep(p: Project, c: Chart, n: number, line: number): Projec
     n: 0,
     y: tail[0].y,
     lines: tail,
-    label: label ? [label.name, label.numbers[0]].filter(Boolean).join(' ') : `${row.label} (далі)`,
+    label: label ? [label.name, label.numbers[0]].filter(Boolean).join(' ') : t.continued(row.label ?? ''),
   }
   const rows = [...c.rows.slice(0, i), { ...row, lines: row.lines.slice(0, line) }, added, ...c.rows.slice(i + 1)]
   return replaceRows(p, c, rows, (k) => (k > n ? k + 1 : k))

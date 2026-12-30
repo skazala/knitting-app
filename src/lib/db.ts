@@ -23,6 +23,8 @@ export interface Project {
   /** Назви розмірів у текстовому описі та номер обраного (від 0). */
   sizes?: string[]
   size?: number
+  /** Спільний ряд: перша схема розділу → чи зв'язано. */
+  links?: Record<string, boolean>
   /** Версія пошуку, якою вже переглянуто PDF. */
   scanned?: number
 }

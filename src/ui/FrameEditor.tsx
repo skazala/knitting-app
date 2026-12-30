@@ -1,21 +1,31 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import type { Box } from '../lib/cells'
 import type { Chart, Reading } from '../lib/detectCharts'
+import { t } from '../lib/i18n'
 import { isValidQuad, makeManualChart, rowSpan, strip, type Point, type Quad } from '../lib/manualChart'
 import type { PDFDocumentProxy } from '../lib/pdf'
 import { PageView } from './PageView'
 import { ReadingSelect } from './ReadingSelect'
 import { usePageBox } from './usePageBox'
 
-const CORNERS = ['Лівий верхній кут', 'Правий верхній кут', 'Правий нижній кут', 'Лівий нижній кут']
 /** Ручки винесено назовні, щоб палець не закривав сам кут. */
-const OUT: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+const OUT: [number, number][] = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+]
 const MAX = 500
 
 const startQuad = (b: Box): Quad => {
-  const x = (t: number) => b.x0 + (b.x1 - b.x0) * t
-  const y = (t: number) => b.y0 + (b.y1 - b.y0) * t
-  return [{ x: x(0.2), y: y(0.25) }, { x: x(0.8), y: y(0.25) }, { x: x(0.8), y: y(0.75) }, { x: x(0.2), y: y(0.75) }]
+  const x = (k: number) => b.x0 + (b.x1 - b.x0) * k
+  const y = (k: number) => b.y0 + (b.y1 - b.y0) * k
+  return [
+    { x: x(0.2), y: y(0.25) },
+    { x: x(0.8), y: y(0.25) },
+    { x: x(0.8), y: y(0.75) },
+    { x: x(0.2), y: y(0.75) },
+  ]
 }
 
 const points = (q: Point[]) => q.map((p) => `${p.x},${p.y}`).join(' ')
@@ -81,14 +91,14 @@ export function FrameEditor({ doc, page, chart, defaultTitle, onCancel, onSave }
     <div className="viewer">
       <header>
         <button className="quiet" onClick={onCancel}>
-          Скасувати
+          {t.cancel}
         </button>
         <div className="title">
-          <strong>Обведіть схему</strong>
-          <span>Поставте кути рамки на кути сітки</span>
+          <strong>{t.drawFrame}</strong>
+          <span>{t.drawFrameHint}</span>
         </div>
         <button className="primary" disabled={!ready} onClick={save}>
-          Зберегти
+          {t.save}
         </button>
       </header>
       {box && quad ? (
@@ -106,21 +116,21 @@ export function FrameEditor({ doc, page, chart, defaultTitle, onCancel, onSave }
           )}
         </PageView>
       ) : (
-        <div className="stage loading">Відкриваю…</div>
+        <div className="stage loading">{t.opening}</div>
       )}
       <div className="form">
         <label className="field wide">
-          <span>Назва</span>
+          <span>{t.name}</span>
           <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        {number('Рядів', rows, setRows, 'скільки?')}
-        {number('Петель', stitches, setStitches, 'можна пропустити')}
-        {number('Номер першого ряду', firstRow, setFirstRow)}
+        {number(t.rowsField, rows, setRows, t.howMany)}
+        {number(t.stitchesField, stitches, setStitches, t.optional)}
+        {number(t.firstRowNumber, firstRow, setFirstRow)}
         <label className="field">
-          <span>Перший ряд</span>
+          <span>{t.firstRowPlace}</span>
           <select value={fromBottom ? 'bottom' : 'top'} onChange={(e) => setFromBottom(e.target.value === 'bottom')}>
-            <option value="bottom">унизу</option>
-            <option value="top">угорі</option>
+            <option value="bottom">{t.atBottom}</option>
+            <option value="top">{t.atTop}</option>
           </select>
         </label>
         <ReadingSelect value={reading} onChange={setReading} />
@@ -169,9 +179,9 @@ function Frame({ quad, box, scale, rows, cols, fromBottom, onChange }: FrameProp
     lines.push(`M${a.x} ${a.y}L${b.x} ${b.y}`)
   }
   for (let i = 1; i < cols; i++) {
-    const t = i / cols
+    const k = i / cols
     lines.push(
-      `M${tl.x + (tr.x - tl.x) * t} ${tl.y + (tr.y - tl.y) * t}L${bl.x + (br.x - bl.x) * t} ${bl.y + (br.y - bl.y) * t}`,
+      `M${tl.x + (tr.x - tl.x) * k} ${tl.y + (tr.y - tl.y) * k}L${bl.x + (br.x - bl.x) * k} ${bl.y + (br.y - bl.y) * k}`,
     )
   }
 
@@ -186,7 +196,7 @@ function Frame({ quad, box, scale, rows, cols, fromBottom, onChange }: FrameProp
         <button
           key={i}
           className="handle"
-          aria-label={CORNERS[i]}
+          aria-label={t.corners[i]}
           style={{ left: (p.x - box.x0) * scale + OUT[i][0] * 20, top: (p.y - box.y0) * scale + OUT[i][1] * 20 }}
           onPointerDown={down(i)}
           onPointerMove={move}

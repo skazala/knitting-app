@@ -1,12 +1,13 @@
 import type { Project } from '../lib/db'
 import type { Chart } from '../lib/detectCharts'
+import { t } from '../lib/i18n'
 import { mergeStep, removeStep, splitStep } from '../lib/textEdit'
 import { hasSizes, pickSize } from '../lib/textSizes'
 
 export function SizePicker({ sizes, value, onPick }: { sizes: string[]; value?: number; onPick: (i: number) => void }) {
   return (
     <div className="sizes">
-      <span>Мій розмір</span>
+      <span>{t.mySize}</span>
       {sizes.map((s, i) => (
         <button key={s} aria-pressed={i === value} onClick={() => onPick(i)}>
           {s}
@@ -17,7 +18,17 @@ export function SizePicker({ sizes, value, onPick }: { sizes: string[]; value?: 
 }
 
 /** Текст поточного ряду, де з переліків лишилося число обраного розміру. */
-export function Instruction({ project, chart, row, onSize }: { project: Project; chart: Chart; row: number; onSize: () => void }) {
+export function Instruction({
+  project,
+  chart,
+  row,
+  onSize,
+}: {
+  project: Project
+  chart: Chart
+  row: number
+  onSize: () => void
+}) {
   const text = (chart.rows.find((r) => r.n === row)?.lines ?? []).map((l) => l.text).join(' ')
   const count = project.sizes?.length ?? 0
   return (
@@ -27,7 +38,7 @@ export function Instruction({ project, chart, row, onSize }: { project: Project;
       </p>
       {project.size === undefined && hasSizes(text, count) && (
         <button className="quiet" onClick={onSize}>
-          Обрати мій розмір
+          {t.pickSize}
         </button>
       )}
     </div>
@@ -37,7 +48,7 @@ export function Instruction({ project, chart, row, onSize }: { project: Project;
 export function StepEditor({ chart, onChange }: { chart: Chart; onChange: (f: (p: Project) => Project) => void }) {
   return (
     <>
-      <p className="hint">Тут можна виправити, якщо додаток неправильно поділив опис на ряди.</p>
+      <p className="hint">{t.fixHint}</p>
       <ol className="steps">
         {chart.rows.map((r) => (
           <li key={r.n}>
@@ -46,7 +57,7 @@ export function StepEditor({ chart, onChange }: { chart: Chart; onChange: (f: (p
               <div key={i} className="step-line">
                 {i > 0 && (
                   <button className="quiet" onClick={() => onChange((p) => splitStep(p, chart, r.n, i))}>
-                    Розділити тут
+                    {t.splitHere}
                   </button>
                 )}
                 <span lang="en">{l.text}</span>
@@ -55,12 +66,12 @@ export function StepEditor({ chart, onChange }: { chart: Chart; onChange: (f: (p
             <div>
               {r.n > 1 && (
                 <button className="quiet" onClick={() => onChange((p) => mergeStep(p, chart, r.n))}>
-                  Приєднати до попереднього
+                  {t.joinPrevious}
                 </button>
               )}
               {chart.rows.length > 1 && (
                 <button className="quiet" onClick={() => onChange((p) => removeStep(p, chart, r.n))}>
-                  Прибрати
+                  {t.removeRow}
                 </button>
               )}
             </div>
